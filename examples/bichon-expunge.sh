@@ -62,7 +62,8 @@
 #     hides a failed lookup, and the server rejects the empty password
 #     as "Authentication failed". Prefix it with `set -o pipefail;`.
 #   - jq
-#   - key-based ssh access to the Bichon Host, with journal/systemctl read
+#   - key-based ssh access to the Bichon Host, with systemctl read and
+#     passwordless sudo for journalctl (gate 2 prints the archive run's tail)
 #   - that ssh user in the `bichon` group: the Email Archive is 0750
 #     bichon:bichon and the script lists its account directories without sudo
 #
@@ -969,9 +970,8 @@ REMOTE
   result=$(printf '%s\n' "${status}" | sed -n 's/^result=//p')
   age_seconds=$(printf '%s\n' "${status}" | sed -n 's/^age_seconds=//p')
 
-  # shellcheck disable=SC2029  # intentional: ARCHIVE_MAX_AGE_HOURS is a local constant
   ssh "${SSH_OPTS[@]}" "${host}" \
-    "journalctl -u bichon-archive.service --since=-${ARCHIVE_MAX_AGE_HOURS}h --no-pager | tail -5" >&2 \
+    'sudo -n journalctl -u bichon-archive.service -n 10 --no-pager' >&2 \
     || true
 
   [[ -n "${age_seconds}" ]] \
@@ -982,7 +982,7 @@ REMOTE
 
   [[ "${result}" == 'success' ]] \
     || die 1 "the last bichon-archive.service run ended with Result=${result}" \
-      "read the failure: ssh ${host} journalctl -u bichon-archive.service -n 50" \
+      "read the failure: ssh -t ${host} sudo journalctl -u bichon-archive.service -n 50" \
       'a failed run means the archive is incomplete for an unknown set of mail'
 
   local max_age_seconds=$((ARCHIVE_MAX_AGE_HOURS * 3600))
