@@ -129,7 +129,7 @@ Re-running a completed restore duplicates messages — Bichon's import mints a n
 **Archived-then-expunge ordering** (do not skip steps):
 
 1. Folders ticked in Bichon UI, `bichon.service` syncing.
-2. `bichon-archive.timer` ran successfully — check `journalctl -u bichon-archive.service`.
+2. `bichon-archive.timer` ran successfully — check `sudo journalctl -u bichon-archive.service`.
 3. Archive is off-host — `auberge backup sync`, then confirm it landed:
    ```bash
    auberge backup verify --app bichon

@@ -6,9 +6,9 @@
 # the last checks between an operator and permanently deleting mail from an
 # Upstream Mailbox. Covers gate 3's coverage verdict (the store count bound
 # and the refusal to guess), the case-insensitive folder-name near-miss, the Synced
-# Folder eligibility verdict, and the --folder default/passthrough, all
-# against in-memory input: no Host, no archive, no himalaya, no IMAP, no
-# auberge.
+# Folder eligibility verdict, the --folder default/passthrough, and gate 2's
+# journal evidence, all against in-memory input or stubs: no Host, no
+# archive, no himalaya, no IMAP, no auberge.
 #
 # list_synced_folders is untested for the same reason — it shells out to
 # `auberge bichon reconcile-folders` — but check_folder_synced, which consumes
@@ -642,10 +642,10 @@ archive_gate_output() {
 
 assert_fails 'a signal-killed run fails gate 2' archive_gate_output
 assert_succeeds 'the journal tail is read through non-interactive sudo' \
-  contains "$(archive_gate_output)" 'journal-cmd: sudo -n journalctl -u bichon-archive.service'
+  contains "$(archive_gate_output)" 'journal-cmd: sudo -n journalctl -u bichon-archive.service -n 10 --no-pager'
 assert_succeeds 'the die hint reads the journal through sudo' \
   contains "$(archive_gate_output)" 'read the failure: ssh -t h sudo journalctl -u bichon-archive.service -n 50'
-assert_succeeds 'an unreadable journal leaves the verdict unchanged' \
+assert_succeeds 'a failed journal fetch leaves the verdict unchanged' \
   contains "$(JOURNAL_RC=1 archive_gate_output)" 'ended with Result=signal'
 unset -f ssh
 

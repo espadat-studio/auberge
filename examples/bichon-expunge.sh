@@ -970,9 +970,8 @@ REMOTE
   result=$(printf '%s\n' "${status}" | sed -n 's/^result=//p')
   age_seconds=$(printf '%s\n' "${status}" | sed -n 's/^age_seconds=//p')
 
-  # shellcheck disable=SC2029  # intentional: ARCHIVE_MAX_AGE_HOURS is a local constant
   ssh "${SSH_OPTS[@]}" "${host}" \
-    "sudo -n journalctl -u bichon-archive.service --since=-${ARCHIVE_MAX_AGE_HOURS}h --no-pager | tail -5" >&2 \
+    'sudo -n journalctl -u bichon-archive.service -n 10 --no-pager' >&2 \
     || true
 
   [[ -n "${age_seconds}" ]] \
