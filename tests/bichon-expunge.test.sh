@@ -621,4 +621,32 @@ assert_eq 'a passed account resolves to itself' 'a@x.com' \
 
 assert_fails 'no --account and no TTY refuses to guess' resolve_account_in
 
+printf '\n== gate_archive_fresh\n'
+
+# The operator's ssh user is not in systemd-journal; an unprivileged
+# journalctl prints "-- No entries --" where the run's exit lines belong.
+# shellcheck disable=SC2329  # invoked indirectly by gate_archive_fresh in the sourced script
+ssh() {
+  if [[ " $* " == *' bash -s '* ]]; then
+    printf 'result=signal\nage_seconds=60\n'
+    return 0
+  fi
+  printf 'journal-cmd: %s\n' "${*: -1}"
+  return "${JOURNAL_RC:-0}"
+}
+
+archive_gate_output() {
+  # shellcheck disable=SC2034  # intentional: read by gate_archive_fresh in the sourced script
+  (host='h' sweep=false gate_archive_fresh) 2>&1
+}
+
+assert_fails 'a signal-killed run fails gate 2' archive_gate_output
+assert_succeeds 'the journal tail is read through non-interactive sudo' \
+  contains "$(archive_gate_output)" 'journal-cmd: sudo -n journalctl -u bichon-archive.service'
+assert_succeeds 'the die hint reads the journal through sudo' \
+  contains "$(archive_gate_output)" 'read the failure: ssh -t h sudo journalctl -u bichon-archive.service -n 50'
+assert_succeeds 'an unreadable journal leaves the verdict unchanged' \
+  contains "$(JOURNAL_RC=1 archive_gate_output)" 'ended with Result=signal'
+unset -f ssh
+
 report 'bichon-expunge'
