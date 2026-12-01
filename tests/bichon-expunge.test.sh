@@ -649,4 +649,50 @@ assert_succeeds 'a failed journal fetch leaves the verdict unchanged' \
   contains "$(JOURNAL_RC=1 archive_gate_output)" 'ended with Result=signal'
 unset -f ssh
 
+printf '\n== load_imap_passwords\n'
+
+PW_DIR=$(mktemp -d)
+cat >"${PW_DIR}/config.toml" <<EOF
+[accounts."a@x.com"]
+imap.sasl.plain.password.command = "touch ${PW_DIR}/a-ran; printf 's3cret\\\\n'"
+
+[accounts."b@x.com"]
+imap.sasl.plain.password.raw = "inline"
+
+[accounts."c@x.com"]
+imap.sasl.plain.password.command = "touch ${PW_DIR}/c-ran; printf other"
+EOF
+cat >"${PW_DIR}/fails.toml" <<'EOF'
+[accounts."a@x.com"]
+imap.sasl.plain.password.command = "exit 3"
+EOF
+cat >"${PW_DIR}/empty.toml" <<'EOF'
+[accounts."a@x.com"]
+imap.sasl.plain.password.command = "true"
+EOF
+
+IMAP_CONFIG="${PW_DIR}/config.toml"
+load_imap_passwords a@x.com b@x.com 2>/dev/null
+assert_eq 'the in-scope command is read once, trailing newline dropped' 's3cret' "${IMAP_PASSWORDS["a@x.com"]}"
+assert_eq 'an account with no password.command keeps its own' '' "${IMAP_PASSWORDS["b@x.com"]:-}"
+assert_fails 'an out-of-scope account is never asked' test -e "${PW_DIR}/c-ran"
+assert_eq 'the override is merged on top of the operator config' \
+  "${PW_DIR}/config.toml:${IMAP_OVERRIDE_FILE}" "${IMAP_CONFIG}"
+assert_eq 'the override reroutes only the loaded account' \
+  $'[accounts."a@x.com"]\nimap.sasl.plain.password.command = "printenv BICHON_EXPUNGE_IMAP_PASSWORD"' \
+  "$(<"${IMAP_OVERRIDE_FILE}")"
+assert_eq 'imap_as hands the account its secret' 's3cret' \
+  "$(imap_as a@x.com printenv BICHON_EXPUNGE_IMAP_PASSWORD)"
+assert_eq 'imap_as hands the config chain' "${IMAP_CONFIG}" \
+  "$(imap_as a@x.com printenv HIMALAYA_CONFIG)"
+assert_fails 'the secret does not outlive the imap_as call' printenv BICHON_EXPUNGE_IMAP_PASSWORD
+
+load_from() {
+  (IMAP_CONFIG="$1" load_imap_passwords a@x.com) 2>/dev/null
+}
+assert_succeeds 'a working password.command loads' load_from "${PW_DIR}/config.toml"
+assert_fails 'a failing password.command dies' load_from "${PW_DIR}/fails.toml"
+assert_fails 'an empty password dies' load_from "${PW_DIR}/empty.toml"
+rm -rf -- "${PW_DIR}"
+
 report 'bichon-expunge'

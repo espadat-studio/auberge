@@ -56,12 +56,16 @@
 #     bichon keys the Email Archive by email (see sanitize_email in
 #     ansible/roles/bichon/templates/bichon-archive.sh.j2), and this script
 #     passes one value to both himalaya --account and the archive path.
-#     Each call runs the account's password.command afresh, about 30 per
-#     sweep, and it must exit non-zero when it produces no secret: a
+#     The script runs each in-scope account's
+#     imap.sasl.plain.password.command once, up front, and hands the secret
+#     to every later himalaya call through a merged override config, so a
+#     YubiKey-backed store asks for one touch per run instead of one per
+#     call. The command must exit non-zero when it produces no secret: a
 #     pipeline exits with its last stage, so `<store> get x | head -n 1`
 #     hides a failed lookup, and the server rejects the empty password
 #     as "Authentication failed". Prefix it with `set -o pipefail;`.
 #   - jq
+#   - python3 (>= 3.11, for tomllib: reads the password commands)
 #   - key-based ssh access to the Bichon Host, with systemctl read and
 #     passwordless sudo for journalctl (gate 2 prints the archive run's tail)
 #   - that ssh user in the `bichon` group: the Email Archive is 0750
@@ -110,6 +114,12 @@ sweep=false
 # Captured by check_tools, reused by the --account menu so himalaya is only
 # asked once.
 HIMALAYA_ACCOUNTS_JSON=''
+
+# Filled by load_imap_passwords: each in-scope account's IMAP secret, and the
+# himalaya config chain whose override reads it back from imap_as's env.
+declare -A IMAP_PASSWORDS=()
+IMAP_CONFIG=''
+IMAP_OVERRIDE_FILE=''
 
 # Newline-separated Email Archive directory names, captured by
 # check_archive_root so one ssh round trip serves the menu and the per-account
@@ -356,6 +366,62 @@ himalaya_json() {
   fi
 }
 
+# Runs "$@" with the himalaya config chain and the IMAP secret of account $1 in
+# its env only, so no other child process inherits the secret. A prefix
+# assignment, not `env`, so a shell-function stub of himalaya still applies.
+imap_as() {
+  local who="$1"
+  shift
+  HIMALAYA_CONFIG="${IMAP_CONFIG}" \
+    BICHON_EXPUNGE_IMAP_PASSWORD="${IMAP_PASSWORDS[${who}]:-}" "$@"
+}
+
+# {account: imap.sasl.plain.password.command} across the config chain, later
+# files winning as himalaya merges them.
+imap_password_commands() {
+  python3 -I -c '
+import json, os, sys, tomllib
+commands = {}
+for path in sys.argv[1].split(":"):
+    with open(os.path.expandvars(os.path.expanduser(path)), "rb") as config:
+        for name, account in tomllib.load(config).get("accounts", {}).items():
+            command = account.get("imap", {}).get("sasl", {}).get("plain", {}).get("password", {}).get("command")
+            if isinstance(command, str):
+                commands[name] = command
+print(json.dumps(commands))
+' "${IMAP_CONFIG}"
+}
+
+# Runs each named account's password.command once, back to back, so a store
+# behind a YubiKey with a cached touch policy needs one touch for the whole
+# run. An account with no such command (raw, keyring, oauth) keeps its own.
+load_imap_passwords() {
+  ((${#} > 0)) || return 0
+  step 'Reading IMAP passwords…'
+
+  local commands who cmd password
+  commands=$(imap_password_commands) \
+    || die 2 "could not read password commands from ${IMAP_CONFIG}"
+
+  IMAP_OVERRIDE_FILE=$(mktemp)
+  trap 'rm -f -- "${IMAP_OVERRIDE_FILE}"' EXIT
+
+  for who in "$@"; do
+    cmd=$(jq -r --arg a "${who}" '.[$a] // empty' <<<"${commands}")
+    [[ -n "${cmd}" ]] || continue
+    password=$(sh -c "${cmd}") \
+      || die 2 "the IMAP password.command of ${who} failed" \
+        'it printed its reason above'
+    [[ -n "${password}" ]] \
+      || die 2 "the IMAP password.command of ${who} printed nothing"
+    IMAP_PASSWORDS["${who}"]="${password}"
+    printf '[accounts.%s]\nimap.sasl.plain.password.command = "printenv BICHON_EXPUNGE_IMAP_PASSWORD"\n\n' \
+      "$(jq -n --arg a "${who}" '$a')" >>"${IMAP_OVERRIDE_FILE}"
+  done
+
+  IMAP_CONFIG="${IMAP_CONFIG}:${IMAP_OVERRIDE_FILE}"
+}
+
 # The error message out of a failed himalaya_json's output, prefixed ': ' for
 # appending to a finding; nothing when there is none to read. Flattened to one
 # line: a sweep row is one tab-separated line, and a newline would split it.
@@ -522,7 +588,7 @@ check_tools() {
   # Report every missing tool at once; discovering them one re-run at a time is
   # the failure mode this ordering exists to remove.
   local tool missing=()
-  for tool in auberge himalaya jq ssh; do
+  for tool in auberge himalaya jq python3 ssh; do
     command -v "${tool}" >/dev/null 2>&1 || missing+=("${tool}")
   done
   ((${#missing[@]} == 0)) \
@@ -562,6 +628,7 @@ check_tools() {
       'name the account after the mailbox email address — bichon keys the' \
       'Email Archive by email and --account feeds both' \
       'or point HIMALAYA_CONFIG at an existing config'
+  IMAP_CONFIG="${HIMALAYA_CONFIG:-${himalaya_config}}"
 
   # `account list` reads the config only, opening no IMAP connection, so it is a
   # cheap proof that gate 3 and the expunge will have a usable himalaya.
@@ -585,7 +652,7 @@ check_tools() {
       'migrate it: imap.server = "imaps://host:993", imap.sasl.plain.username,' \
       'imap.sasl.plain.password.command'
 
-  note 'auberge, himalaya, jq, ssh ok'
+  note 'auberge, himalaya, jq, python3, ssh ok'
 }
 
 # Every --account has to name a himalaya account, and this is the cheapest place
@@ -698,7 +765,7 @@ fetch_account_folders() {
   # prompt into an unexplained stall. The IMAP-level LIST, so the names are the
   # ones `imap search` and `imap expunge` take back verbatim.
   local folders_json
-  if ! folders_json=$(himalaya_json imap list --all --account "${account}"); then
+  if ! folders_json=$(imap_as "${account}" himalaya_json imap list --all --account "${account}"); then
     FETCH_ERROR="himalaya could not list the folders of ${account}$(himalaya_reason "${folders_json}")"
     return 1
   fi
@@ -1030,7 +1097,7 @@ probe_folder_coverage() {
   # shared `envelope` commands page and have no `before` condition in v2.
   # stderr stays connected: himalaya prompts on /dev/tty when it needs a
   # secret it cannot read non-interactively.
-  if ! ENVELOPE_JSON=$(himalaya_json imap search \
+  if ! ENVELOPE_JSON=$(imap_as "${account}" himalaya_json imap search \
     --account "${account}" \
     --mailbox "${folder}" \
     --before "${CUTOFF_DATE}"); then
@@ -1051,7 +1118,7 @@ probe_folder_coverage() {
   # only the ones this script flags. A pre-existing flag would therefore be
   # collateral damage, so refuse rather than widen the blast radius.
   local deleted_json
-  if ! deleted_json=$(himalaya_json imap search \
+  if ! deleted_json=$(imap_as "${account}" himalaya_json imap search \
     --account "${account}" \
     --mailbox "${folder}" \
     --deleted); then
@@ -1311,7 +1378,7 @@ expunge_ids() {
       IFS=,
       printf '%s' "${ids[*]:start:STORE_BATCH_SIZE}"
     )
-    himalaya imap store \
+    imap_as "${target_account}" himalaya imap store \
       --account "${target_account}" \
       --mailbox "${target_folder}" \
       --flag '\Deleted' \
@@ -1319,7 +1386,7 @@ expunge_ids() {
   done
 
   step "Expunging ${target_folder}…"
-  himalaya imap expunge --account "${target_account}" "${target_folder}" >&2 || return 2
+  imap_as "${target_account}" himalaya imap expunge --account "${target_account}" "${target_folder}" >&2 || return 2
 }
 
 expunge() {
@@ -1704,6 +1771,11 @@ run_sweep() {
   ((${#requested_accounts[@]} == 0)) \
     || requested=$(printf '%s\n' "${requested_accounts[@]}")
 
+  local classified eligible
+  classified=$(sweep_classify_accounts "${himalaya_names}" "${ARCHIVE_ACCOUNTS}" "${requested}")
+  mapfile -t eligible < <(awk -F'\t' '$1 == "eligible" { print $2 }' <<<"${classified}")
+  load_imap_passwords "${eligible[@]}"
+
   local class name
   while IFS=$'\t' read -r class name; do
     [[ -n "${class}" ]] || continue
@@ -1719,7 +1791,7 @@ run_sweep() {
         sweep_record skip "${name}" '-' 0 'an archive directory no himalaya account matches'
         ;;
     esac
-  done < <(sweep_classify_accounts "${himalaya_names}" "${ARCHIVE_ACCOUNTS}" "${requested}")
+  done <<<"${classified}"
 
   if ((SWEEP_PAIRS_PROBED == 0)); then
     sweep_render_report 'Sweep classification'
@@ -1789,6 +1861,7 @@ main() {
 
   resolve_account
   validate_account
+  load_imap_passwords "${account}"
   check_account_archive
   list_account_folders
   list_synced_folders

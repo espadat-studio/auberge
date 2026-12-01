@@ -116,6 +116,11 @@ assert_eq 'himalaya refused none of them' '' "$(<"${REFUSED}")"
 # A call site this suite does not drive goes unchecked. Counting them makes a
 # new one fail here until the driving above reaches it.
 assert_eq 'the script has as many himalaya call sites as this suite drives' '6' \
-  "$(grep -cE '\$\(himalaya_json (account|imap) |^[[:space:]]*himalaya (account|imap) .*(\\|return [0-9])$' "${SCRIPT}")"
+  "$(grep -cE '\$\((imap_as "\$\{[a-z_]+\}" )?himalaya_json (account|imap) |^[[:space:]]*(imap_as "\$\{[a-z_]+\}" )?himalaya (account|imap) .*(\\|return [0-9])$' "${SCRIPT}")"
+
+# An IMAP call outside imap_as runs the account's password.command again: one
+# more YubiKey touch per call on a hardware-backed store.
+assert_eq 'every IMAP call goes through imap_as' '0' \
+  "$(grep -cE '\$\(himalaya_json imap |^[[:space:]]*himalaya imap .*(\\|return [0-9])$' "${SCRIPT}" || true)"
 
 report 'bichon-expunge-himalaya'
