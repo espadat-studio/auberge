@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.2](https://github.com/espadat-studio/auberge/compare/v0.26.1...v0.26.2) - 2026-12-01
+
+### Fixed
+
+- *(bichon-expunge)* read the archive journal through sudo ([#1346](https://github.com/espadat-studio/auberge/pull/1346))
+- *(backup)* wait out an in-flight timer run before quiescing its server ([#1345](https://github.com/espadat-studio/auberge/pull/1345))
+
 ## [0.26.1](https://github.com/espadat-studio/auberge/compare/v0.26.0...v0.26.1) - 2026-11-30
 
 ### Apps
