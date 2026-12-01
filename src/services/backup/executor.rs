@@ -5,6 +5,28 @@ use crate::services::ssh::SshSession;
 use eyre::Result;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// How long a quiesce waits out a run a stopped timer had already started.
+/// Below the deadman's per-step bound, so the driver gives up and restarts
+/// the units itself before the Host-side backstop would (ADR-0066).
+const DRAIN_TIMEOUT: Duration = Duration::from_secs(1800);
+
+/// Waits until the unit `timer` triggers is no longer running. A stopped
+/// timer starts no new run, but one already in flight keeps going, and a
+/// `Requires=` on the server the quiesce stops next would SIGTERM it (#1343).
+///
+/// Only a oneshot is waited on: it reads `activating` for exactly as long as
+/// it runs. Any other type is refused rather than guessed at, since `active`
+/// also covers a finished `RemainAfterExit=yes` run and would never drain.
+fn drain_command(timer: &str) -> String {
+    format!(
+        "timeout {} sh -c 'u=$(systemctl show -P Triggers {timer}); \
+         [ \"$(systemctl show -P Type $u)\" = oneshot ] || {{ echo \"$u is not Type=oneshot\" >&2; exit 3; }}; \
+         while [ \"$(systemctl show -P ActiveState $u)\" = activating ]; do sleep 5; done'",
+        DRAIN_TIMEOUT.as_secs()
+    )
+}
 
 pub struct RecipeExecutor<'a, S: SshSession + ?Sized> {
     session: &'a S,
@@ -35,8 +57,7 @@ impl<'a, S: SshSession + ?Sized> RecipeExecutor<'a, S> {
 
         let mut stopped: Vec<&str> = Vec::new();
         for service in &recipe.systemd_services {
-            progress.task_started(&format!("Stopping {}", service));
-            if let Err(e) = self.session.systemctl("stop", service) {
+            if let Err(e) = self.quiesce(service, progress) {
                 self.restart_all(&stopped);
                 if guarded {
                     deadman::disarm(self.session, app);
@@ -223,8 +244,7 @@ impl<'a, S: SshSession + ?Sized> RecipeExecutor<'a, S> {
 
         let mut stopped: Vec<&str> = Vec::new();
         for service in &recipe.systemd_services {
-            progress.task_started(&format!("Stopping {}", service));
-            if let Err(e) = self.session.systemctl("stop", service) {
+            if let Err(e) = self.quiesce(service, progress) {
                 self.restart_all(&stopped);
                 if guarded {
                     deadman::disarm(self.session, app);
@@ -373,6 +393,28 @@ impl<'a, S: SshSession + ?Sized> RecipeExecutor<'a, S> {
         if let Some(dir) = dir {
             let _ = self.session.run(&format!("rm -rf {dir}"));
         }
+    }
+
+    /// Stops one unit of the quiesce order. A timer is stopped, then its
+    /// in-flight run, if any, is waited out before the next unit goes down.
+    fn quiesce(&self, service: &str, progress: &mut dyn Progress) -> Result<()> {
+        progress.task_started(&format!("Stopping {}", service));
+        self.session.systemctl("stop", service)?;
+        if !service.ends_with(".timer") {
+            return Ok(());
+        }
+        progress.task_started(&format!("Waiting for the run {service} started"));
+        let failure = match self.session.run(&drain_command(service)) {
+            Ok(result) if result.success => return Ok(()),
+            Ok(result) => eyre::eyre!(
+                "could not wait out the run {service} started (bound {}s): {}",
+                DRAIN_TIMEOUT.as_secs(),
+                result.stderr_str().trim()
+            ),
+            Err(e) => e,
+        };
+        let _ = self.session.systemctl("start", service);
+        Err(failure)
     }
 
     fn restart_all(&self, services: &[&str]) {
@@ -579,6 +621,99 @@ mod tests {
                 ("start".to_string(), "bichon".to_string()),
             ]
         );
+    }
+
+    /// Stopping the timer does not stop a run it already started, and the
+    /// run's `Requires=bichon.service` means stopping the server SIGTERMs it.
+    /// So the quiesce waits that run out between the two stops (#1343).
+    #[test]
+    fn test_backup_bichon_drains_an_in_flight_archive_run_before_stopping_the_server() {
+        let mock = MockSshSession::new();
+        let executor = RecipeExecutor::new(&mock);
+        let mut progress = crate::services::progress::MockProgress::new();
+        executor
+            .backup(
+                "bichon",
+                &shipped_bichon_recipe(),
+                Path::new("/tmp/dest"),
+                &HashMap::new(),
+                &mut progress,
+            )
+            .unwrap();
+
+        let calls = without_deadman_ops(mock.calls());
+        let stop_timer = calls
+            .iter()
+            .position(|c| matches!(c, SshOp::Systemctl { action, service } if action == "stop" && service == "bichon-archive.timer"))
+            .unwrap();
+        let stop_server = calls
+            .iter()
+            .position(|c| matches!(c, SshOp::Systemctl { action, service } if action == "stop" && service == "bichon"))
+            .unwrap();
+        let drains: Vec<usize> = calls
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| matches!(c, SshOp::Run(cmd) if cmd == &drain_command("bichon-archive.timer")))
+            .map(|(i, _)| i)
+            .collect();
+        assert_eq!(drains.len(), 1, "{calls:?}");
+        assert!(
+            stop_timer < drains[0] && drains[0] < stop_server,
+            "{calls:?}"
+        );
+    }
+
+    /// A run that outlives the drain bound fails the backup before the server
+    /// is stopped, and the timer comes back up.
+    #[test]
+    fn test_backup_bichon_fails_without_stopping_the_server_when_the_drain_times_out() {
+        let mock = MockSshSession::new();
+        no_marker(&mock);
+        mock.stage_run_result(crate::services::ssh::CommandResult {
+            success: false,
+            exit_code: Some(124),
+            stdout: Vec::new(),
+            stderr: Vec::new(),
+        });
+        let executor = RecipeExecutor::new(&mock);
+        let mut progress = crate::services::progress::MockProgress::new();
+        let err = executor
+            .backup(
+                "bichon",
+                &shipped_bichon_recipe(),
+                Path::new("/tmp/dest"),
+                &HashMap::new(),
+                &mut progress,
+            )
+            .unwrap_err();
+
+        assert!(err.to_string().contains("bichon-archive.timer"), "{err}");
+        assert_eq!(
+            systemctl_sequence(&mock.calls()),
+            vec![
+                ("stop".to_string(), "bichon-archive.timer".to_string()),
+                ("start".to_string(), "bichon-archive.timer".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn drain_command_waits_on_the_unit_the_timer_triggers_under_a_bound() {
+        let cmd = drain_command("bichon-archive.timer");
+        assert!(
+            cmd.starts_with(&format!("timeout {} ", DRAIN_TIMEOUT.as_secs())),
+            "{cmd}"
+        );
+        assert!(
+            cmd.contains("systemctl show -P Triggers bichon-archive.timer"),
+            "{cmd}"
+        );
+        assert!(cmd.contains("= activating"), "{cmd}");
+        assert!(
+            cmd.contains("systemctl show -P Type $u)\" = oneshot ] || {"),
+            "{cmd}"
+        );
+        assert!(DRAIN_TIMEOUT < deadman::TIMEOUT);
     }
 
     fn paperless_recipe() -> BackupRecipe {
