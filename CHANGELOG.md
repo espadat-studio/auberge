@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.3](https://github.com/espadat-studio/auberge/compare/v0.26.2...v0.26.3) - 2026-12-04
+
+### Apps
+
+- *(headscale)* bump to 0.29.8 ([#1350](https://github.com/espadat-studio/auberge/pull/1350))
+
+### Fixed
+
+- *(headscale)* pin the 0.29.8 release checksum ([#1352](https://github.com/espadat-studio/auberge/pull/1352))
+- *(bichon-expunge)* read each IMAP password once per run ([#1348](https://github.com/espadat-studio/auberge/pull/1348))
+
 ## [0.26.2](https://github.com/espadat-studio/auberge/compare/v0.26.1...v0.26.2) - 2026-12-01
 
 ### Fixed
