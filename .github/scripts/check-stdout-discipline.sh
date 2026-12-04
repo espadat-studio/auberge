@@ -25,21 +25,21 @@ readonly PATTERN='\b(println|print)!'
 readonly ALLOWLIST='src/output\.rs:|src/commands/((backup|config_cmd|dns|github|headscale|host|select|syncthing|versions)|bichon/(reconcile|rescan|verify))\.rs:'
 
 self_test() {
-  echo 'println!()' | grep -qE "${PATTERN}" \
+  grep -qE "${PATTERN}" <<<'println!()' \
     || {
       echo "self-test FAILED: regex did not match println!"
       exit 2
     }
-  echo 'print!()' | grep -qE "${PATTERN}" \
+  grep -qE "${PATTERN}" <<<'print!()' \
     || {
       echo "self-test FAILED: regex did not match print!"
       exit 2
     }
-  if echo 'eprintln!()' | grep -qE "${PATTERN}"; then
+  if grep -qE "${PATTERN}" <<<'eprintln!()'; then
     echo "self-test FAILED: regex false-matched eprintln!"
     exit 2
   fi
-  if echo 'eprint!()' | grep -qE "${PATTERN}"; then
+  if grep -qE "${PATTERN}" <<<'eprint!()'; then
     echo "self-test FAILED: regex false-matched eprint!"
     exit 2
   fi
