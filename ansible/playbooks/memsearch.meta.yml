@@ -3,7 +3,7 @@ required_keys:
   - memsearch_sync_devices
   - syncthing_devices
 version:
-  value: "0.4.23"
+  value: "0.4.27"
   datasource: github-releases
   depName: "zilliztech/memsearch"
   extractVersion: "^v(?<version>.+)$"
