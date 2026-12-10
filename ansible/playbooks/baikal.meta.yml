@@ -6,7 +6,7 @@ required_keys:
   - baikal_subdomain
 subdomain: baikal
 version:
-  value: "0.13.0"
+  value: "0.13.1"
   datasource: github-releases
   depName: "sabre-io/Baikal"
 backup:
