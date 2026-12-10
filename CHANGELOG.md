@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.4](https://github.com/espadat-studio/auberge/compare/v0.26.3...v0.26.4) - 2026-12-10
+
+### Apps
+
+- *(colporteur)* bump to 0.6.15 ([#1357](https://github.com/espadat-studio/auberge/pull/1357))
+- *(baikal)* bump to 0.13.1 ([#1356](https://github.com/espadat-studio/auberge/pull/1356))
+- *(memsearch)* bump to 0.4.27 ([#1354](https://github.com/espadat-studio/auberge/pull/1354))
+- *(colporteur)* bump to 0.6.14 ([#1353](https://github.com/espadat-studio/auberge/pull/1353))
+
 ## [0.26.3](https://github.com/espadat-studio/auberge/compare/v0.26.2...v0.26.3) - 2026-12-04
 
 ### Apps
