@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.5](https://github.com/espadat-studio/auberge/compare/v0.26.4...v0.26.5) - 2026-12-17
+
+### Apps
+
+- *(memsearch)* bump to 0.4.30 ([#1359](https://github.com/espadat-studio/auberge/pull/1359))
+- *(forgejo)* bump to 17.0.3 ([#1358](https://github.com/espadat-studio/auberge/pull/1358))
+- *(deps)* bump vite from 8.3.5 to 8.4.4 in /docs in the npm_and_yarn group across 1 directory ([#1360](https://github.com/espadat-studio/auberge/pull/1360))
+- *(stirling)* bump to 25.0.5.1+2 ([#1361](https://github.com/espadat-studio/auberge/pull/1361))
+- *(uv)* bump to 0.13.14 ([#1362](https://github.com/espadat-studio/auberge/pull/1362))
+
 ## [0.26.4](https://github.com/espadat-studio/auberge/compare/v0.26.3...v0.26.4) - 2026-12-10
 
 ### Apps
