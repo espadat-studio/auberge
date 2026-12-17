@@ -11,9 +11,9 @@ stirling_jar_url: "https://github.com/Stirling-Tools/Stirling-PDF/releases/downl
 stirling_jar_sha256: "ad45fac71595624fe6c212083ab9cbbb59477c71db156ecae2da30ffdaa870c5"
 
 # renovate: datasource=github-releases depName=adoptium/temurin25-binaries extractVersion=^jdk-(?<version>[\d.+]+)$
-stirling_java_version: "25.0.5+8"
+stirling_java_version: "25.0.5.1+2"
 stirling_java_home: "/opt/java/temurin-{{ stirling_java_version }}-jre"
 stirling_java_release: "jdk-{{ stirling_java_version }}"
 stirling_java_archive: "OpenJDK25U-jre_x64_linux_hotspot_{{ stirling_java_version | replace('+', '_') }}.tar.gz"
 stirling_java_url: "https://github.com/adoptium/temurin25-binaries/releases/download/{{ stirling_java_release }}/{{ stirling_java_archive }}"
-stirling_java_sha256: "6fac98f0c8202efc3135a9e9e42aa61963ec42d1c5cbb40caf231e7b14a24ef6"
+stirling_java_sha256: "2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf"
