@@ -396,22 +396,32 @@
         PAPERLESS_CONFIGURATION_PATH: "{{ paperless_install_path }}/paperless.conf"
       changed_when: true
 
-    - name: Create admin superuser
+    - name: Ensure admin superuser has the configured password
       ansible.builtin.command:
-        cmd: "{{ paperless_install_path }}/venv/bin/python3 manage.py createsuperuser --noinput"
+        argv:
+          - "{{ paperless_install_path }}/venv/bin/python3"
+          - manage.py
+          - shell
+          - -c
+          - |
+            import sys
+            from django.contrib.auth import get_user_model
+            username, password, email = sys.stdin.read().split("\n")[:3]
+            user, created = get_user_model().objects.get_or_create(username=username, defaults={"email": email})
+            changed = created or not user.check_password(password) or not (user.is_superuser and user.is_staff and user.is_active)
+            if changed:
+                user.set_password(password)
+                user.is_superuser = user.is_staff = user.is_active = True
+                user.save()
+            print("CHANGED" if changed else "UNCHANGED")
         chdir: "{{ paperless_src_dir }}"
+        stdin: "{{ paperless_admin_user }}\n{{ paperless_admin_password }}\n{{ admin_user_email }}"
       become: true
       become_user: "{{ paperless_sys_user }}"
       environment:
         PAPERLESS_CONFIGURATION_PATH: "{{ paperless_install_path }}/paperless.conf"
-        DJANGO_SUPERUSER_USERNAME: "{{ paperless_admin_user }}"
-        DJANGO_SUPERUSER_PASSWORD: "{{ paperless_admin_password }}"
-        DJANGO_SUPERUSER_EMAIL: "{{ admin_user_email }}"
-      register: paperless_createsuperuser_result
-      changed_when: "'Superuser created' in paperless_createsuperuser_result.stdout"
-      failed_when:
-        - paperless_createsuperuser_result.rc != 0
-        - "'already taken' not in paperless_createsuperuser_result.stderr"
+      register: paperless_admin_result
+      changed_when: paperless_admin_result.stdout_lines[-1] == "CHANGED"
       no_log: true
 
     - name: Enable and start all Paperless services
