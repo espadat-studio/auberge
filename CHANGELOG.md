@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.6](https://github.com/espadat-studio/auberge/compare/v0.26.5...v0.26.6) - 2026-12-18
+
+### Apps
+
+- *(deps)* bump semver from 7.8.5 to 7.8.6 in /docs in the npm_and_yarn group across 1 directory ([#1364](https://github.com/espadat-studio/auberge/pull/1364))
+
+### Fixed
+
+- *(paperless)* sync admin password on every deploy ([#1367](https://github.com/espadat-studio/auberge/pull/1367))
+- *(memsearch)* cap tokenizers below 1.0 ([#1366](https://github.com/espadat-studio/auberge/pull/1366))
+
 ## [0.26.5](https://github.com/espadat-studio/auberge/compare/v0.26.4...v0.26.5) - 2026-12-17
 
 ### Apps
