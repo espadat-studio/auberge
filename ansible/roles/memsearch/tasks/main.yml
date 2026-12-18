@@ -95,25 +95,17 @@
     follow: false
     mode: "0750"
 
-- name: Read installed memsearch version
-  ansible.builtin.command: "{{ memsearch_bin }} --version"
-  register: memsearch_check
-  changed_when: false
-  failed_when: false
-
-- name: Set installed memsearch version fact
-  ansible.builtin.set_fact:
-    memsearch_installed_version: >-
-      {{ memsearch_check.stdout | default('')
-         | regex_search('(?<=version )\S+')
-         | default('', true) }}
-
+# uv reinstalls when any requirement changes and is a no-op otherwise, so a
+# new cap on a transitive dependency reaches a box already on this version.
+# tokenizers 1.0 dropped Tokenizer.enable_padding, which memsearch's ONNX
+# embedder calls, while memsearch only asks for tokenizers>=0.15.
 - name: Install memsearch with the local ONNX embedder
   ansible.builtin.command: >
-    {{ memsearch_uv_bin }} tool install --force
+    {{ memsearch_uv_bin }} tool install
     memsearch[onnx]=={{ memsearch_version }}
-  when: memsearch_installed_version != memsearch_version
-  changed_when: true
+    --with 'tokenizers<1'
+  register: memsearch_install
+  changed_when: "'is already installed' not in memsearch_install.stderr"
   environment: "{{ memsearch_uv_environment }}"
 
 # The per-user install this replaces sits earlier on the user's PATH and would
