@@ -40,7 +40,7 @@ const QUIESCED: &[&str] = &[
     "Download NLTK punkt_tab tokenizer",
     "Run database migrations",
     "Rebuild the search index a new release may have emptied",
-    "Create admin superuser",
+    "Ensure admin superuser has the configured password",
 ];
 
 /// Modules that delete, unpack, or run code out of the install path. `template`
@@ -148,7 +148,7 @@ fn test_the_stop_covers_every_unit_and_only_fires_on_a_bump() {
 
 /// What this does *not* assert: that the window exists on every run. Five of the
 /// declared tasks -- the venv rebuild, the dependency install, both NLTK
-/// downloads, the migration and the superuser create -- sit outside the
+/// downloads, the migration and the superuser password -- sit outside the
 /// version-bump block, and the stop is inside it. On a run where the block is
 /// skipped they run with nothing stopped. The case that reaches is a hand-deleted
 /// `venv/`, which the Installed Version fact does not read (ADR-0027 grounds it
