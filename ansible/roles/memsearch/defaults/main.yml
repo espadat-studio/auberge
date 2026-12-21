@@ -22,7 +22,7 @@ memsearch_path_link: /usr/local/bin/memsearch
 # renovate: datasource=github-releases depName=astral-sh/uv
 memsearch_uv_version: "0.13.15"
 memsearch_uv_url: "https://github.com/astral-sh/uv/releases/download/{{ memsearch_uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz"
-memsearch_uv_sha256: "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595"
+memsearch_uv_sha256: "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
 
 memsearch_uv_environment:
   UV_TOOL_DIR: "{{ memsearch_install_dir }}/tools"
