@@ -1,9 +1,9 @@
 ---
 tgtg_repo: "https://github.com/TorbenStriegel/TooGoodToGo-TelegramBot.git"
 # renovate: datasource=github-releases depName=astral-sh/uv
-tgtg_uv_version: "0.13.14"
+tgtg_uv_version: "0.13.15"
 tgtg_uv_url: "https://github.com/astral-sh/uv/releases/download/{{ tgtg_uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz"
-tgtg_uv_sha256: "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595"
+tgtg_uv_sha256: "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
 
 tgtg_sys_user: tgtg
 tgtg_sys_group: tgtg
