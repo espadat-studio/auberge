@@ -26,7 +26,7 @@ forgejo_admin_email: "{{ forgejo_admin_user }}@{{ domain }}"
 forgejo_app_name: "Forgejo"
 forgejo_binary_name: "forgejo-{{ forgejo_version }}-linux-amd64"
 forgejo_binary_url: "https://code.forgejo.org/forgejo/forgejo/releases/download/v{{ forgejo_version }}/{{ forgejo_binary_name }}"
-forgejo_binary_sha256: "f9188d197d6ec5100165100a12ba71612e86f3dba772ad99eebc897c439fe79a"
+forgejo_binary_sha256: "729c637657b305cc8ad60feadeef1f9774cfee07399a6c3299558033d1e7249e"
 forgejo_admin_marker: "{{ forgejo_data_dir }}/.admin_created"
 # The three signing secrets, generated once per Host by the binary itself so
 # each lands in the format forgejo parses it back from, and read through
