@@ -1,6 +1,6 @@
 ---
 # renovate: datasource=github-releases depName=astral-sh/uv
-hermes_uv_version: "0.13.14"
+hermes_uv_version: "0.13.15"
 hermes_uv_url: "https://github.com/astral-sh/uv/releases/download/{{ hermes_uv_version }}/uv-x86_64-unknown-linux-gnu.tar.gz"
 hermes_uv_sha256: "7102a7a85acbd33cd847451ead0b1e955ce28029e17ddb6bcc2bbc35f8fa2595"
 hermes_user: hermes
