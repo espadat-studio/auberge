@@ -7,7 +7,7 @@ colporteur_feeds_dir: /var/lib/colporteur/feeds
 colporteur_config_dir: /etc/colporteur
 colporteur_domain: "{{ colporteur_subdomain }}.{{ colporteur_parent_domain }}"
 colporteur_binary_url: "https://github.com/espadat-studio/colporteur/releases/download/v{{ colporteur_version }}/colporteur-x86_64-unknown-linux-gnu.tar.gz"
-colporteur_binary_sha256: "edad92424ef0ee989808d938c181bcfbcf0b38e401258e4b7da9ce6ea305f733"
+colporteur_binary_sha256: "1353c1a4f34884cb09fcbddb026ad574a3c0d4511344c583e07f0fe7be3ac1de"
 colporteur_check_interval: 15min
 colporteur_config_src: "~/.config/colporteur/config.toml"
 colporteur_freshrss_sync: false
