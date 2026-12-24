@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.6](https://github.com/espadat-studio/auberge/compare/v0.26.5...v0.26.6) - 2026-12-24
+
+### Apps
+
+- *(forgejo)* bump to 17.0.5 ([#1373](https://github.com/espadat-studio/auberge/pull/1373))
+- *(colporteur)* bump to 0.6.16 ([#1372](https://github.com/espadat-studio/auberge/pull/1372))
+- *(deps)* bump postcss-selector-parser from 7.1.7 to 7.2.1 in /docs in the npm_and_yarn group across 1 directory ([#1371](https://github.com/espadat-studio/auberge/pull/1371))
+- *(deps)* bump parse5 from 7.3.0 to 8.1.1 in /docs in the npm_and_yarn group across 1 directory ([#1370](https://github.com/espadat-studio/auberge/pull/1370))
+- *(forgejo)* bump to 17.0.4 ([#1368](https://github.com/espadat-studio/auberge/pull/1368))
+- *(uv)* bump to 0.13.15 ([#1369](https://github.com/espadat-studio/auberge/pull/1369))
+- *(deps)* bump semver from 7.8.5 to 7.8.6 in /docs in the npm_and_yarn group across 1 directory ([#1364](https://github.com/espadat-studio/auberge/pull/1364))
+
+### Fixed
+
+- *(paperless)* sync admin password on every deploy ([#1367](https://github.com/espadat-studio/auberge/pull/1367))
+- *(memsearch)* cap tokenizers below 1.0 ([#1366](https://github.com/espadat-studio/auberge/pull/1366))
+
 ## [0.26.5](https://github.com/espadat-studio/auberge/compare/v0.26.4...v0.26.5) - 2026-12-17
 
 ### Apps
