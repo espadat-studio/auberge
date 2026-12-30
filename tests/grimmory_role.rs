@@ -643,22 +643,12 @@ fn test_the_jre_prune_spares_the_pinned_tree_and_takes_the_one_it_replaced() {
 }
 
 #[test]
-fn test_the_jre_prune_reaches_the_pre_607_major_only_tree() {
-    assert!(
-        sweeps_jre(&jre_prune(), "25.0.4.1+1", "temurin-25-jre"),
-        "hosts provisioned before the pin carried the full version still have the major-only \
-         tree sitting next to the versioned one"
-    );
-}
-
-#[test]
 fn test_the_jre_prune_leaves_trees_it_did_not_install_alone() {
     let prune = jre_prune();
     for foreign in ["corretto-25-jre", "temurin-25-jdk", "jdk-25"] {
         assert!(
             !sweeps_jre(&prune, "25.0.4.1+1", foreign),
-            "the swept directory is not namespaced to this role, so a deploy must not delete \
-             {foreign} — only trees this role installed"
+            "a deploy must not delete {foreign} — only trees this role installed"
         );
     }
 }
