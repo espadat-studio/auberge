@@ -6,7 +6,9 @@ Accepted, 2026-08-23. **Applies ADR-0017 and ADR-0027 to grimmory's JRE** — a 
 
 ## Decision
 
-Grimmory's JRE is pinned to a full Temurin version — `25.0.4.1+1`, build suffix included — and the dest carries it (`/opt/java/temurin-25.0.4.1+1-jre`), so every bump is a path that cannot already exist and the `stat` guard is honest instead of a freeze. The download notifies `Restart grimmory` and superseded `temurin-*-jre` trees are reaped, mirroring the jar.
+Grimmory's JRE is pinned to a full Temurin version — `25.0.4.1+1`, build suffix included — and the dest carries it (`/opt/java/grimmory/temurin-25.0.4.1+1-jre`), so every bump is a path that cannot already exist and the `stat` guard is honest instead of a freeze. The download notifies `Restart grimmory` and superseded `temurin-*-jre` trees are reaped, mirroring the jar.
+
+The parent directory is per App: stirling installs under `/opt/java/stirling`. Both roles first shared `/opt/java`, where each one's reap spared only its own pin, so on 2026-12-18 stirling's deploy deleted the JRE grimmory's unit still named. `tests/swept_directories.rs` fences it for every role.
 
 Renovate tracks the pin as `datasource=github-releases depName=adoptium/temurin25-binaries` with `extractVersion=^jdk-(?<version>[\d.+]+)$`, plus a `renovate.json` packageRule setting a `regex:` versioning that ranks the 4th version digit (`build`) and the `+` suffix (`revision`).
 
@@ -43,11 +45,12 @@ The versioning lives in a packageRule rather than inline in the `# renovate:` an
 **Positive:**
 
 - Temurin security respins reach the Host as ordinary Renovate PRs; two Hosts provisioned apart converge on identical JREs from identical repo state.
-- The legacy unversioned `temurin-25-jre` tree is reaped by the same task that reaps superseded pins.
 - The interrupted-deploy rerun converges: the unarchive notifies the restart itself, so a run that dies between unit re-render and handler flush is repaired by the next one.
 
 **Negative:**
 
+- Each App on a JRE carries its own ~180 MB copy, even at the same pin.
+- Trees installed directly under `/opt/java` before the per-App split are never reaped.
 - Every bump re-downloads ~180 MB and bounces grimmory once — including the first deploy of this change, a pure path migration of the same bytes.
 - Two intermediate vars (`grimmory_java_release`, `grimmory_java_archive`) exist only to keep the URL under yaml line-length, and the pin's Renovate config spans two files.
 - The asset-name template (`OpenJDK25U-jre_x64_linux_hotspot_<version with '+'→'_'>.tar.gz`) is upstream convention, not contract. A rename 404s the deploy — loud, at deploy time, on a reviewed bump.
